@@ -22,7 +22,7 @@ Works with Claude Code, Codex CLI, Gemini CLI, OpenClaw and Cursor. No account, 
 
 ## Install
 
-Pick one. They all give you the same single binary.
+Pick one. They all give you a single binary. The script, Homebrew and `go install` are v0.4.0. npm latest is still 0.3.0, so that install does not have `workflows` or `repo` yet.
 
 ```sh
 # script: downloads the release for your OS, checks its sha256, puts it in ~/.local/bin
@@ -31,7 +31,7 @@ curl -fsSL https://raw.githubusercontent.com/kaygaaf/tattlr/main/install.sh | sh
 # Homebrew, macOS or Linux
 brew install kaygaaf/tap/tattlr
 
-# npm (no postinstall script; the binary comes as a per-platform package)
+# npm is still 0.3.0 (no postinstall script; the binary comes as a per-platform package)
 npm i -g tattlr
 
 # Go 1.26 or newer
