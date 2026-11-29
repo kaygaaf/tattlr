@@ -240,7 +240,7 @@ In a terminal the severities are colored. Set `NO_COLOR` or pass `--no-color` to
 
 ![a tattlr rap sheet card: 54 tool calls, 41 flagged, 11 critical, claude-code most wanted](docs/card.png)
 
-It's 1200x675 (16:9, so X and most link previews show it uncropped), rendered at 2x. It only has totals, agent names and offense names on it. No commands, paths, project names or secrets, so it is safe to post. You get a PNG if `rsvg-convert`, `resvg`, Inkscape, ImageMagick or Chrome is installed, otherwise tattlr writes an SVG.
+It's 1200x675 (16:9, so X and most link previews show it uncropped), rendered at 2x. It only has totals, agent names and offense names on it. No commands, paths, project names or secrets, so it is safe to post. A `.png` path is always a PNG. If `rsvg-convert`, `resvg`, Inkscape, ImageMagick or Chrome is installed, tattlr uses that. If not, it draws the card itself. Ask for `.svg` when you want the SVG.
 
 ## What it detects
 
