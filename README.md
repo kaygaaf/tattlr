@@ -108,6 +108,34 @@ tattlr workflows --format sarif       # line-level alerts in code scanning
 tattlr workflows --format markdown    # also json
 ```
 
+To check pull requests, save this as `.github/workflows/tattlr.yml`. The job reads the checkout without running its workflows or starting an agent. It fails on high or critical findings and prints them in the job log.
+
+```yaml
+name: Check workflows with tattlr
+
+on: [pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  check-workflows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install tattlr v0.4.0
+        env:
+          TATTLR_VERSION: v0.4.0
+          TATTLR_INSTALL_DIR: ${{ runner.temp }}/tattlr-bin
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/kaygaaf/tattlr/cd5b4e070f89b073d07c9b3db9f4cbb04097cdf7/install.sh -o "$RUNNER_TEMP/install-tattlr.sh"
+          sh "$RUNNER_TEMP/install-tattlr.sh"
+      - name: Check the checkout
+        run: '"$RUNNER_TEMP/tattlr-bin/tattlr" workflows --fail-on high'
+```
+
 It knows `anthropics/claude-code-action`, `openai/codex-action`, `google-github-actions/run-gemini-cli`, and `claude -p`, `codex exec`, `gemini -p` or `cursor-agent -p` in a `run:` step. Only workflows on events outsiders can create count: `issues`, `issue_comment`, `pull_request_target`, PR reviews and discussions. Push, schedule and manual runs are left alone.
 
 | Check | Severity | What it means |
