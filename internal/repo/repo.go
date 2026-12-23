@@ -8,6 +8,7 @@ package repo
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -74,6 +75,28 @@ var knownFiles = []string{
 	".github/copilot-instructions.md",
 }
 
+func readConfig(path string) ([]byte, error) {
+	const limit = 1 << 20
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	// Opening a named pipe can block before we get a chance to read it.
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file, skipped", slashPath(path))
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	src, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if len(src) > limit {
+		return nil, fmt.Errorf("%s is over 1MB, skipped", slashPath(path))
+	}
+	return src, err
+}
+
 // Check looks at path, a checkout or one file. It does not run anything it finds.
 func Check(path string) (*Result, error) {
 	fi, err := os.Stat(path)
@@ -94,13 +117,9 @@ func Check(path string) (*Result, error) {
 		files = append(files, ruleFiles(filepath.Join(path, ".cursor", "rules"))...)
 	}
 	for _, f := range files {
-		src, err := os.ReadFile(f)
+		src, err := readConfig(f)
 		if err != nil {
 			res.Warnings = append(res.Warnings, err.Error())
-			continue
-		}
-		if len(src) > 1<<20 {
-			res.Warnings = append(res.Warnings, fmt.Sprintf("%s is over 1MB, skipped", slashPath(f)))
 			continue
 		}
 		fs, err := CheckFile(f, src)
@@ -151,13 +170,9 @@ func CheckHome(home string) (*Result, error) {
 		if err != nil || fi.IsDir() {
 			continue
 		}
-		src, err := os.ReadFile(p)
+		src, err := readConfig(p)
 		if err != nil {
 			res.Warnings = append(res.Warnings, err.Error())
-			continue
-		}
-		if len(src) > 1<<20 {
-			res.Warnings = append(res.Warnings, fmt.Sprintf("%s is over 1MB, skipped", slashPath(p)))
 			continue
 		}
 		fs, err := CheckFile(p, src)

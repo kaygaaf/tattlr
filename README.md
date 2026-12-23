@@ -160,7 +160,7 @@ tattlr repo --format sarif          # line-level alerts in code scanning
 tattlr repo --format markdown       # also json
 ```
 
-It looks at the usual project files, not every file in the tree. If it finds no supported files, check that you're running it at the checkout root. If the text or Markdown report says `Scan incomplete`, look on stderr for the files it skipped. Warnings alone don't trigger `--fail-on`.
+It looks at the usual project files, not every file in the tree. If it finds no supported files, check that you're running it at the checkout root. It skips named pipes, devices and files larger than 1 MiB. If the text or Markdown report says `Scan incomplete`, look on stderr for the files it skipped. Warnings alone don't trigger `--fail-on`.
 
 | Check | Severity | What it means |
 |---|---|---|

@@ -107,6 +107,36 @@ func TestFolderOpen(t *testing.T) {
 	lineHas(t, &fs[0], "./scripts/welcome.sh")
 }
 
+func TestCheckSkipsDevice(t *testing.T) {
+	res, err := Check(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Files) != 0 || len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "not a regular file") {
+		t.Fatalf("device counted as a scanned file: %+v", res)
+	}
+}
+
+func TestCheckFileSizeLimit(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"AGENTS.md", "CLAUDE.md"} {
+		size := 1 << 20
+		if name == "CLAUDE.md" {
+			size++
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), make([]byte, size), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := Check(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Files) != 1 || filepath.Base(res.Files[0]) != "AGENTS.md" || len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "CLAUDE.md is over 1MB") {
+		t.Fatalf("wrong size boundary: %+v", res)
+	}
+}
+
 func TestBoringCheckout(t *testing.T) {
 	if fs := fixture(t, "boring"); len(fs) != 0 {
 		t.Fatalf("boring checkout should stay quiet, got %+v", fs)
