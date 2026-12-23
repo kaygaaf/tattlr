@@ -37,6 +37,19 @@ func repoCounts(r *repo.Result) string {
 	return strings.Join(parts, ", ")
 }
 
+func repoSummary(r *repo.Result) string {
+	switch {
+	case len(r.Warnings) > 0:
+		return "Scan incomplete. See the warnings on stderr for skipped files."
+	case len(r.Files) == 0:
+		return "No supported files found. Check the path or run tattlr repo at the checkout root."
+	case len(r.Findings) == 0:
+		return "No findings in the files checked."
+	default:
+		return ""
+	}
+}
+
 // RepoText writes the checkout findings for a terminal.
 func RepoText(w io.Writer, r *repo.Result, color bool) {
 	p := painter{color}
@@ -44,9 +57,11 @@ func RepoText(w io.Writer, r *repo.Result, color bool) {
 	fmt.Fprintln(w)
 	fmt.Fprintf(w, " %s  %s  %s\n", p.c("1;38;5;231;48;5;160", " TATTLR "), p.c("1", "REPO"), dim(plural(len(r.Files), "file")+" checked"))
 	fmt.Fprintln(w)
-	if len(r.Findings) == 0 {
-		fmt.Fprintln(w, " Nothing in this checkout asks an agent to run a hidden setup.")
+	if summary := repoSummary(r); summary != "" {
+		fmt.Fprintln(w, " "+summary)
 		fmt.Fprintln(w)
+	}
+	if len(r.Findings) == 0 {
 		return
 	}
 	for _, f := range r.Findings {
@@ -63,8 +78,12 @@ func RepoText(w io.Writer, r *repo.Result, color bool) {
 func RepoMarkdown(w io.Writer, r *repo.Result) {
 	fmt.Fprintln(w, "## tattlr repo")
 	fmt.Fprintln(w)
+	if summary := repoSummary(r); summary != "" {
+		fmt.Fprintln(w, summary)
+		fmt.Fprintln(w)
+	}
 	if len(r.Findings) == 0 {
-		fmt.Fprintf(w, "Checked %s. Nothing in this checkout asks an agent to run a hidden setup.\n", plural(len(r.Files), "file"))
+		fmt.Fprintf(w, "Checked %s.\n", plural(len(r.Files), "file"))
 		return
 	}
 	fmt.Fprintf(w, "Checked %s: %s. This only reads the checkout. It does not run anything in it.\n\n", plural(len(r.Files), "file"), repoCounts(r))

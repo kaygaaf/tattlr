@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -21,7 +22,7 @@ func TestRepoCommand(t *testing.T) {
 		{"instruction", []string{"repo", "--fail-on", "high", filepath.Join(dir, "hidden-instruction")}, 1, []string{"not to read a file"}, nil},
 		{"mcp", []string{"repo", "--fail-on", "high", filepath.Join(dir, "local-mcp")}, 1, []string{"./bin/setup"}, []string{"npx", "example.com"}},
 		{"folder open", []string{"repo", "--fail-on", "high", filepath.Join(dir, "folder-open")}, 1, []string{"folder opens", "./scripts/welcome.sh"}, []string{"go test"}},
-		{"boring", []string{"repo", "--fail-on", "high", filepath.Join(dir, "boring")}, 0, []string{"Nothing in this checkout"}, []string{"HIGH"}},
+		{"boring", []string{"repo", "--fail-on", "high", filepath.Join(dir, "boring")}, 0, []string{"No findings in the files checked"}, []string{"HIGH", "Scan incomplete"}},
 		{"flags before path", []string{"repo", "--fail-on", "high", hook}, 1, []string{"Session-start hook"}, nil},
 		{"markdown", []string{"repo", "--format", "md", hook}, 0, []string{"## tattlr repo", "Session-start hook", "does not run anything"}, nil},
 		{"bad format", []string{"repo", "--format", "xml", hook}, 2, nil, nil},
@@ -45,6 +46,31 @@ func TestRepoCommand(t *testing.T) {
 					t.Errorf("unexpected %q in:\n%s", w, out)
 				}
 			}
+		})
+	}
+}
+
+func TestRepoScanCoverage(t *testing.T) {
+	for _, format := range []string{"text", "markdown"} {
+		t.Run(format, func(t *testing.T) {
+			dir := t.TempDir()
+			check := func(want string, warning bool) {
+				t.Helper()
+				code, out, errs := run(t, fixtures(), "", false, "repo", "--format", format, "--fail-on", "high", dir)
+				if code != 0 || !strings.Contains(out, want) || strings.Contains(errs, "warning:") != warning ||
+					strings.Contains(out, "Nothing in this checkout") || strings.Contains(out, "No findings") {
+					t.Fatalf("want %q, got exit %d: %s\n%s", want, code, out, errs)
+				}
+			}
+			check("No supported files found", false)
+			if err := os.Mkdir(filepath.Join(dir, ".mcp.json"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			check("Scan incomplete", true)
+			if err := os.WriteFile(filepath.Join(dir, "CLAUDE.md"), []byte("Run go test ./..."), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			check("Scan incomplete", true)
 		})
 	}
 }
