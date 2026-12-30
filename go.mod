@@ -3,7 +3,7 @@ module github.com/kaygaaf/tattlr
 go 1.26.0
 
 require (
-	github.com/klauspost/compress v1.20.5
+	github.com/klauspost/compress v1.21.0
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/image v0.49.0
 	modernc.org/sqlite v1.64.0
