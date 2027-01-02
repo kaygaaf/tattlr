@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `tattlr repo` points out shell commands in Claude skills and custom commands and lists bundled executables and libraries. It checks files inside the checkout without running them.
+
 ## v0.4.0 (2026-11-27)
 
 - `tattlr scan` folds Codex, Gemini CLI and Cursor subagent transcripts into the parent session. Codex subagent rollouts live in the same `sessions/` tree. The parent id is `parent_thread_id` on the child's first `session_meta`, or the older `source.subagent.thread_spawn.parent_thread_id`. A history fork with only `forked_from_id` stays its own session. Gemini CLI nests a subagent under `chats/<parent session id>/<id>.jsonl`. Cursor nests one under `agent-transcripts/<id>/subagents/<id>.jsonl`. A Codex call id copied into the child counts once. An MCP call in those files is judged like any other call.
