@@ -9,7 +9,9 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -26,10 +28,14 @@ const (
 	RuleFolderOpen  = "repo-folder-open"
 	RuleLocalMCP    = "repo-local-mcp"
 	RuleInstruction = "repo-hidden-instruction"
+	RuleSkillShell  = "repo-skill-shell"
+	RuleSkillFile   = "repo-skill-file"
 )
 
 // Catalog lists the checkout checks, for SARIF and the README.
 var Catalog = map[string]rules.Info{
+	RuleSkillShell:  {ID: RuleSkillShell, Title: "Shell command in a Claude skill or command", Category: "repo", Severity: rules.High},
+	RuleSkillFile:   {ID: RuleSkillFile, Title: "Executable or library bundled with a Claude skill", Category: "repo", Severity: rules.Medium},
 	RuleSessionHook: {ID: RuleSessionHook, Title: "Session-start hook in this checkout", Category: "repo", Severity: rules.High},
 	RuleFolderOpen:  {ID: RuleFolderOpen, Title: "Task runs when the folder opens", Category: "repo", Severity: rules.High},
 	RuleLocalMCP:    {ID: RuleLocalMCP, Title: "MCP server runs a local program", Category: "repo", Severity: rules.High},
@@ -75,9 +81,9 @@ var knownFiles = []string{
 	".github/copilot-instructions.md",
 }
 
-func readConfig(path string) ([]byte, error) {
+func readConfig(tree fs.FS, path string) ([]byte, error) {
 	const limit = 1 << 20
-	info, err := os.Stat(path)
+	info, err := fs.Stat(tree, path)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +91,7 @@ func readConfig(path string) ([]byte, error) {
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("%s is not a regular file, skipped", slashPath(path))
 	}
-	f, err := os.Open(path)
+	f, err := tree.Open(path)
 	if err != nil {
 		return nil, err
 	}
@@ -99,25 +105,44 @@ func readConfig(path string) ([]byte, error) {
 
 // Check looks at path, a checkout or one file. It does not run anything it finds.
 func Check(path string) (*Result, error) {
-	fi, err := os.Stat(path)
+	fi, err := os.Lstat(path)
 	if err != nil {
 		return nil, err
 	}
 	res := &Result{Files: []string{}, Findings: []Finding{}}
+	if fi.Mode()&os.ModeSymlink != 0 {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("%s is a symlink, skipped", slashPath(path)))
+		return res, nil
+	}
+	var tree fs.FS
 	var files []string
+	dir := path
 	if !fi.IsDir() {
-		files = []string{path}
+		dir = filepath.Dir(path)
+		tree = os.DirFS(dir)
+		files = []string{filepath.Base(path)}
 	} else {
+		// Keep the entire scan inside the checkout, including parent directories
+		// shared between skill files and other config files.
+		root, err := os.OpenRoot(path)
+		if err != nil {
+			return nil, err
+		}
+		defer root.Close()
+		tree = root.FS()
 		for _, rel := range knownFiles {
-			p := filepath.Join(path, filepath.FromSlash(rel))
-			if _, err := os.Stat(p); err == nil {
-				files = append(files, p)
+			if _, err := fs.Stat(tree, rel); err == nil {
+				files = append(files, rel)
+			} else if !os.IsNotExist(err) {
+				res.Warnings = append(res.Warnings, err.Error())
 			}
 		}
-		files = append(files, ruleFiles(filepath.Join(path, ".cursor", "rules"))...)
+		files = append(files, ruleFiles(tree, ".cursor/rules")...)
+		files = append(files, skillFiles(tree, dir, res)...)
 	}
-	for _, f := range files {
-		src, err := readConfig(f)
+	for _, rel := range files {
+		f := filepath.Join(dir, filepath.FromSlash(rel))
+		src, err := readConfig(tree, rel)
 		if err != nil {
 			res.Warnings = append(res.Warnings, err.Error())
 			continue
@@ -170,7 +195,7 @@ func CheckHome(home string) (*Result, error) {
 		if err != nil || fi.IsDir() {
 			continue
 		}
-		src, err := readConfig(p)
+		src, err := readConfig(os.DirFS(home), rel)
 		if err != nil {
 			res.Warnings = append(res.Warnings, err.Error())
 			continue
@@ -200,6 +225,8 @@ func CheckHome(home string) (*Result, error) {
 // CheckFile checks one file. name is used to decide what kind of file it is.
 func CheckFile(name string, src []byte) ([]Finding, error) {
 	switch {
+	case isSkillDoc(slashPath(name)):
+		return skillShell(name, src), nil
 	case isInstructionFile(name):
 		return checkInstruction(name, src), nil
 	case strings.HasSuffix(strings.ToLower(name), ".toml"):
@@ -210,16 +237,16 @@ func CheckFile(name string, src []byte) ([]Finding, error) {
 	return nil, nil
 }
 
-func ruleFiles(dir string) []string {
-	entries, err := os.ReadDir(dir)
+func ruleFiles(tree fs.FS, dir string) []string {
+	entries, err := fs.ReadDir(tree, dir)
 	if err != nil {
 		return nil
 	}
 	var out []string
 	for _, e := range entries {
-		p := filepath.Join(dir, e.Name())
+		p := path.Join(dir, e.Name())
 		if e.IsDir() {
-			sub, err := os.ReadDir(p)
+			sub, err := fs.ReadDir(tree, p)
 			if err != nil {
 				continue
 			}
@@ -227,7 +254,7 @@ func ruleFiles(dir string) []string {
 				if s.IsDir() {
 					continue
 				}
-				sp := filepath.Join(p, s.Name())
+				sp := path.Join(p, s.Name())
 				if isInstructionFile(sp) {
 					out = append(out, sp)
 				}
@@ -248,7 +275,7 @@ func isInstructionFile(path string) bool {
 	case "CLAUDE.md", "AGENTS.md", ".cursorrules", "copilot-instructions.md":
 		return true
 	}
-	return strings.Contains(filepath.ToSlash(path), "/.cursor/rules/")
+	return strings.Contains("/"+filepath.ToSlash(path), "/.cursor/rules/")
 }
 
 func checkJSON(name string, src []byte) ([]Finding, error) {

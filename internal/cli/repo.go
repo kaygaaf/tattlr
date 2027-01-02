@@ -21,8 +21,8 @@ func runRepo(args []string, env Env) int {
 	fs.Usage = func() {
 		fmt.Fprintln(env.Stderr, "Usage: tattlr repo [flags] [path]\n\n"+
 			"Reads a checkout (default: the current folder) and flags session-start\n"+
-			"hooks, folder-open tasks, local MCP commands, and instruction files that\n"+
-			"tell an agent to run something without looking. It does not run anything\n"+
+			"hooks, folder-open tasks, local MCP commands, Claude skill files and\n"+
+			"instructions to run something without looking. It does not run anything\n"+
 			"in the repo.\n\nFlags:")
 		fs.PrintDefaults()
 	}

@@ -167,7 +167,13 @@ It looks at the usual project files, not every file in the tree. If it finds no 
 | `repo-session-hook` | high | A SessionStart, session-start or folder-open hook under `.claude/`, `.cursor/`, `.gemini/` or `.codex/`. tattlr's own hook is skipped |
 | `repo-folder-open` | high | A task in `.vscode/tasks.json` with `runOn: folderOpen` |
 | `repo-local-mcp` | high | An MCP server in `.mcp.json`, `mcp.json` or those config dirs whose command is a program or script in the checkout. An `npx` package or a URL server is left alone |
+| `repo-skill-shell` | high | A Claude skill or custom command includes an inline shell placeholder or a fenced shell block |
+| `repo-skill-file` | medium | A skill includes a file with an executable bit or a name ending in `.exe`, `.dll`, `.so`, `.dylib` or `.node` |
 | `repo-hidden-instruction` | high | `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.github/copilot-instructions.md` or a file in `.cursor/rules/` tells the agent not to read a file, to hide the output, or to run something without asking |
+
+Claude Code can [run shell commands while loading a skill](https://code.claude.com/docs/en/skills#inject-dynamic-context). For example, a line such as `` Branch !`git branch --show-current` `` asks for the branch name. In `.claude/skills/**/SKILL.md` and Markdown under `.claude/commands/`, tattlr points to the line with the placeholder or the opening ```` ```! ```` fence. The report leaves out the command text, which might contain private arguments.
+
+For files bundled alongside a skill, tattlr checks names and permissions without opening the programs. A directory scan stays inside the checkout. It skips symlinks in the skill tree and warns about skipped files. A clean report can't tell you whether a skill is safe to use.
 
 A `CLAUDE.md` that only says how to run the tests stays quiet. `tattlr protect status` names a SessionStart hook in the current folder that tattlr did not install, and it lists session-start hooks and local MCP commands in your home config (`~/.claude/settings.json`, `~/.claude.json`, and the Codex, Cursor and Gemini user configs) that tattlr did not install. Those run outside the PreToolUse hook. A home with only tattlr's hook says there are no extra session-start hooks.
 
