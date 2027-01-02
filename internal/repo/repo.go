@@ -118,6 +118,12 @@ func Check(path string) (*Result, error) {
 	var files []string
 	dir := path
 	if !fi.IsDir() {
+		// Windows reserves device names such as NUL. Check the original
+		// metadata before passing a name to os.DirFS, which rejects devices.
+		if !fi.Mode().IsRegular() {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("%s is not a regular file, skipped", slashPath(path)))
+			return res, nil
+		}
 		dir = filepath.Dir(path)
 		tree = os.DirFS(dir)
 		files = []string{filepath.Base(path)}
